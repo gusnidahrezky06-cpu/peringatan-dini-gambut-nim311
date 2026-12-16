@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peringatan Dini Kebakaran Gambut — NIM 311</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f3f6f4;
+      --card: #ffffff;
+      --text: #18222f;
+      --muted: #52606d;
+      --border: #d9e2ec;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1140px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+    h1, h2, h3 { margin-top: 0; }
+    .banner {
+      padding: 14px 16px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      border-left: 6px solid #334e68;
+      background: #f0f4f8;
+    }
+    .banner.rendah { background: #ecfdf5; border-left-color: #059669; }
+    .banner.sedang { background: #fffbeb; border-left-color: #d97706; }
+    .banner.tinggi { background: #fff7ed; border-left-color: #ea580c; }
+    .banner.ekstrem { background: #fef2f2; border-left-color: #dc2626; }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    .step-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #fafbfc;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .badge.Rendah { background: #059669; }
+    .badge.Sedang { background: #d97706; }
+    .badge.Tinggi { background: #ea580c; }
+    .badge.Ekstrem { background: #dc2626; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    select, button {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #bcccdc;
+      background: #fff;
+      color: var(--text);
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: #0f766e;
+      color: #fff;
+      border-color: #0f766e;
+      font-weight: 600;
+    }
+    .info-bar { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
+    .table-wrap {
+      max-height: 300px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { position: sticky; top: 0; background: #eef2f6; z-index: 1; }
+    .missing { background: #ffe3e3; color: #9b1c1c; font-weight: 600; }
+    .badge-missing {
+      display: inline-block;
+      background: #c81e1e;
+      color: #fff;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      margin-left: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Sistem Informasi Peringatan Dini Kebakaran Lahan Gambut</h1>
+      <p>Konsep Tampilan: <strong>Peringatan Dini 4 Langkah</strong> (Sasaran: Pengelola / BPBD) · NIM Digit Akhir: <strong>1</strong> · Dataset: Sabangau (192 Hari)</p>
+      <div id="alertBanner" class="banner">Memuat status peringatan dini...</div>
+      <div id="timeline4Steps" class="grid-4"></div>
+    </div>
+
+    <div class="card">
+      <h2>W1 &amp; W2 — Grafik Deret Waktu, Titik Hilang &amp; Imputasi</h2>
+      <div class="controls">
+        <label for="varSelect"><strong>Variabel:</strong></label>
+        <select id="varSelect">
+          <option value="Water Table">Water Table (Muka Air Tanah)</option>
+          <option value="Soil Moisture">Soil Moisture (Kelembapan Tanah)</option>
+          <option value="Rainfall">Rainfall (Curah Hujan)</option>
+          <option value="Temperature">Temperature (Suhu)</option>
+        </select>
+        <label for="methodSelect"><strong>Metode Imputasi Aktif:</strong></label>
+        <select id="methodSelect">
+          <option value="linear">Interpolasi Linier (Wajib)</option>
+          <option value="ma">Rata-Rata Bergerak (Moving Average, jendela 5)</option>
+        </select>
+        <span class="info-bar" id="missingSummary"></span>
+      </div>
+      <canvas id="mainChart" height="105"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>W3 — Evaluasi Imputasi (~10% Titik Terisi Disembunyikan Acak)</h2>
+      <div class="controls">
+        <button class="primary" id="btnEval">Acak Ulang 10% &amp; Hitung RMSE / MAPE</button>
+        <span class="info-bar" id="evalSummary"></span>
+      </div>
+      <div class="table-wrap" style="max-height: 180px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Metode Imputasi</th>
+              <th>Jumlah Titik Uji (~10%)</th>
+              <th>RMSE</th>
+              <th>MAPE (%)</th>
+            </tr>
+          </thead>
+          <tbody id="evalTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>W4 &amp; W5 — Proyeksi h = 4 Langkah &amp; Aturan Klasifikasi Risiko</h2>
+      <p id="projExplanation"></p>
+      <h3>Aturan Klasifikasi Risiko (Berbasis Ambang Muka Air Tanah −0,4 m)</h3>
+      <div class="table-wrap" style="max-height: 240px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Kelas Risiko</th>
+              <th>Aturan Transparan</th>
+              <th>Rekomendasi Tindakan (Pengelola / BPBD)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge Rendah">Rendah</span></td>
+              <td>Water Table &ge; -0,40 m dan Soil Moisture &ge; 50%</td>
+              <td>Pertahankan pemantauan rutin sensor dan catat kondisi tinggi muka air gambut.</td>
+            </tr>
+            <tr>
+              <td><span class="badge Sedang">Sedang</span></td>
+              <td>Water Table &ge; -0,65 m (di bawah -0,40 m) atau Soil Moisture 40%–&lt;50%</td>
+              <td>Tingkatkan frekuensi pengecekan sekat kanal dan siagakan pos pantau desa rawan.</td>
+            </tr>
+            <tr>
+              <td><span class="badge Tinggi">Tinggi</span></td>
+              <td>Water Table antara -0,90 m sampai &lt; -0,65 m atau Soil Moisture 25%–&lt;40%</td>
+              <td>Aktifkan patroli darat rutin, siapkan pompa air/peralatan pemadaman awal, dan beri imbauan pembukaan lahan.</td>
+            </tr>
+            <tr>
+              <td><span class="badge Ekstrem">Ekstrem</span></td>
+              <td>Water Table &lt; -0,90 m atau Soil Moisture &lt; 25%</td>
+              <td>Terapkan status siaga darurat kebakaran gambut, kerahkan patroli intensif, dan koordinasikan kesiapan satgas/BPBD.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>W1 — Tabel Data Sensor Harian (192 Pengamatan)</h2>
+      <div class="info-bar">Sel merah muda menandakan nilai kosong/hilang pada data sensor mentah.</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>Water Table</th>
+              <th>Soil Moisture</th>
+              <th>Rainfall</th>
+              <th>Temperature</th>
+            </tr>
+          </thead>
+          <tbody id="dataTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" id="methodology">
+      <h2>W6 — Metodologi dan Keterbatasan</h2>
+      <p>
+        Aplikasi web statis ini mengolah dataset bersama berisi 192 pengamatan harian lahan gambut Sabangau, Kalimantan Tengah, yang memuat kolom <code>day-</code>, <code>Temperature</code>, <code>Water Table</code>, <code>Soil Moisture</code>, dan <code>Rainfall</code> tanpa mengubah maupun mengarang data asli. Seluruh proses pemuatan CSV, imputasi nilai hilang, evaluasi galat, proyeksi empat langkah ke depan (<em>h</em> = 4), serta klasifikasi risiko berjalan langsung di peramban menggunakan JavaScript tanpa server backend maupun basis data.
+      </p>
+      <p>
+        Untuk imputasi data hilang, digunakan interpolasi linier antar titik valid terdekat sebagai metode wajib serta rata-rata bergerak (<em>moving average</em>) sebagai pembanding, yang mengacu pada konsep interpolasi deret waktu dalam modul Syam’ani (2025) dan kerangka keilmuan paket R <code>peatfr</code> (Mahdiyasa et al., 2025; Taufik et al., 2022). Evaluasi dilakukan dengan menyembunyikan secara acak sekitar 10% titik terisi lalu menghitung RMSE dan MAPE. Proyeksi muka air tanah <em>h</em> = 4 langkah ke depan dihitung menggunakan regresi linier sederhana dari <em>N</em> = 14 pengamatan terakhir agar tren jangka pendek terbaca jelas oleh pengelola dan BPBD, sedangkan klasifikasi risiko (Rendah, Sedang, Tinggi, Ekstrem) mengacu pada ambang kritis muka air tanah −0,4 m (PP No. 57 Tahun 2016) yang disesuaikan dengan karakteristik rentang data pengamatan.
+      </p>
+      <p>
+        <strong>Keterbatasan dan Pernyataan Resmi:</strong> Hasil perhitungan bergantung pada kualitas sensor, panjang deret waktu (192 hari), serta asumsi linieritas jangka pendek. <strong>Aplikasi ini merupakan purwarupa akademik untuk keperluan UAS dan bukan alat peringatan dini resmi instansi maupun pengganti keputusan operasional BPBD atau otoritas kebencanaan.</strong>
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const VARIABLES = ['Water Table', 'Soil Moisture', 'Rainfall', 'Temperature'];
+    let rowsData = [];
+    let chartInstance = null;
+
+    // Memecah baris CSV dengan aman meskipun ada tanda kutip ganda berisi koma desimal
+    function splitCSVLine(line) {
+      const cells = [];
+      let current = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          cells.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      cells.push(current.trim());
+      return cells;
+    }
+
+    function parseNum(raw) {
+      if (raw === undefined || raw === null) return null;
+      const cleaned = String(raw).replace(/^"+|"+$/g, '').trim().replace(',', '.');
+      if (cleaned === '' || ['na', 'nan', 'null', '-'].includes(cleaned.toLowerCase())) {
+        return null;
+      }
+      const num = Number(cleaned);
+      return Number.isFinite(num) ? num : null;
+    }
+
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/).filter((l) => l.trim().length > 0);
+      if (lines.length < 2) return [];
+      const headers = splitCSVLine(lines[0]);
+      const result = [];
+
+      for (let i = 1; i < lines.length; i++) {
+        const cols = splitCSVLine(lines[i]);
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = cols[idx] !== undefined ? cols[idx] : '';
+        });
+
+        result.push({
+          day: parseNum(obj['day-']) ?? i,
+          'Water Table': parseNum(obj['Water Table']),
+          'Soil Moisture': parseNum(obj['Soil Moisture']),
+          'Rainfall': parseNum(obj['Rainfall']),
+          'Temperature': parseNum(obj['Temperature'])
+        });
+      }
+      return result;
+    }
+
+    function imputeLinear(arr) {
+      const out = [...arr];
+      const n = out.length;
+
+      for (let i = 0; i < n; i++) {
+        if (out[i] !== null) continue;
+        let prevIdx = i - 1;
+        while (prevIdx >= 0 && out[prevIdx] === null) prevIdx--;
+        let nextIdx = i + 1;
+        while (nextIdx < n && out[nextIdx] === null) nextIdx++;
+
+        if (prevIdx >= 0 && nextIdx < n) {
+          const ratio = (i - prevIdx) / (nextIdx - prevIdx);
+          out[i] = out[prevIdx] + ratio * (out[nextIdx] - out[prevIdx]);
+        } else if (prevIdx >= 0) {
+          out[i] = out[prevIdx];
+        } else if (nextIdx < n) {
+          out[i] = out[nextIdx];
+        } else {
+          out[i] = 0;
+        }
+      }
+      return out;
+    }
+
+    function imputeMovingAverage(arr, windowSize = 5) {
+      const base = imputeLinear(arr);
+      const half = Math.floor(windowSize / 2);
+      return arr.map((val, idx) => {
+        if (val !== null) return val;
+        const start = Math.max(0, idx - half);
+        const end = Math.min(base.length - 1, idx + half);
+        let sum = 0;
+        let count = 0;
+        for (let k = start; k <= end; k++) {
+          sum += base[k];
+          count++;
+        }
+        return count > 0 ? sum / count : base[idx];
+      });
+    }
+
+    function getImputedSeries(data, varName, method) {
+      const raw = data.map((d) => d[varName]);
+      return method === 'ma' ? imputeMovingAverage(raw, 5) : imputeLinear(raw);
+    }
+
+    function evaluateImputation(data, varName) {
+      const raw = data.map((d) => d[varName]);
+      const knownIndices = raw
+        .map((v, idx) => (v !== null ? idx : -1))
+        .filter((idx) => idx >= 0);
+
+      const hideCount = Math.max(1, Math.round(knownIndices.length * 0.1));
+      const shuffled = [...knownIndices].sort(() => Math.random() - 0.5);
+      const hiddenSet = new Set(shuffled.slice(0, hideCount));
+
+      const masked = raw.map((v, idx) => (hiddenSet.has(idx) ? null : v));
+      const predLinear = imputeLinear(masked);
+      const predMA = imputeMovingAverage(masked, 5);
+
+      function calcMetrics(preds) {
+        let sqErr = 0;
+        let absPctErr = 0;
+        let mapeCount = 0;
+
+        hiddenSet.forEach((idx) => {
+          const actual = raw[idx];
+          const err = preds[idx] - actual;
+          sqErr += err * err;
+          if (Math.abs(actual) > 1e-9) {
+            absPctErr += Math.abs(err / actual) * 100;
+            mapeCount++;
+          }
+        });
+
+        const rmse = Math.sqrt(sqErr / hiddenSet.size);
+        const mape = mapeCount > 0 ? absPctErr / mapeCount : null;
+        return { count: hiddenSet.size, rmse, mape };
+      }
+
+      return {
+        linear: calcMetrics(predLinear),
+        ma: calcMetrics(predMA)
+      };
+    }
+
+    // Regresi linier sederhana dari N = 14 titik terakhir (setelah imputasi)
+    function forecastLinearLastN(series, h = 4, nLast = 14) {
+      const slice = series.slice(-Math.min(nLast, series.length));
+      const m = slice.length;
+      if (m === 0) return Array(h).fill(0);
+      if (m === 1) return Array(h).fill(slice[0]);
+
+      let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+      for (let i = 0; i < m; i++) {
+        sumX += i;
+        sumY += slice[i];
+        sumXY += i * slice[i];
+        sumXX += i * i;
+      }
+      const denom = m * sumXX - sumX * sumX;
+      const slope = denom !== 0 ? (m * sumXY - sumX * sumY) / denom : 0;
+      const intercept = (sumY - slope * sumX) / m;
+
+      const forecasts = [];
+      for (let step = 1; step <= h; step++) {
+        forecasts.push(intercept + slope * (m - 1 + step));
+      }
+      return forecasts;
+    }
+
+    function classifyRisk(wt, sm = null) {
+      if (wt < -0.90 || (sm !== null && sm < 25)) {
+        return {
+          level: 'Ekstrem',
+          action: 'Terapkan status siaga darurat kebakaran gambut, kerahkan patroli intensif, dan koordinasikan satgas/BPBD.'
+        };
+      }
+      if ((wt >= -0.90 && wt < -0.65) || (sm !== null && sm >= 25 && sm < 40)) {
+        return {
+          level: 'Tinggi',
+          action: 'Aktifkan patroli darat rutin, siapkan pompa/peralatan pemadaman awal, dan beri imbauan pembukaan lahan.'
+        };
+      }
+      if (wt < -0.40 || (sm !== null && sm >= 40 && sm < 50)) {
+        return {
+          level: 'Sedang',
+          action: 'Tingkatkan frekuensi pengecekan sekat kanal dan siagakan pos pantau di wilayah rawan.'
+        };
+      }
+      return {
+        level: 'Rendah',
+        action: 'Pertahankan pemantauan rutin sensor dan catat kondisi muka air tanah yang masih aman.'
+      };
+    }
+
+    function renderForecastAndBanner(data) {
+      const wtImputed = getImputedSeries(data, 'Water Table', 'linear');
+      const smImputed = getImputedSeries(data, 'Soil Moisture', 'linear');
+      const lastSM = smImputed[smImputed.length - 1] ?? null;
+      const lastDay = data[data.length - 1]?.day ?? data.length;
+
+      const h = 4;
+      const wtForecast = forecastLinearLastN(wtImputed, h, 14);
+
+      document.getElementById('projExplanation').textContent =
+        `Proyeksi Water Table h = 4 langkah ke depan (Hari ${lastDay + 1} s.d. Hari ${lastDay + 4}) menggunakan regresi linier dari N = 14 pengamatan terakhir setelah imputasi linier, karena sederhana, transparan, dan mampu menangkap kecenderungan naik/turun muka air tanah jangka pendek.`;
+
+      const rankOrder = { Rendah: 1, Sedang: 2, Tinggi: 3, Ekstrem: 4 };
+      let highest = classifyRisk(wtForecast[0], lastSM);
+
+      const cardsHtml = wtForecast.map((val, idx) => {
+        const risk = classifyRisk(val, lastSM);
+        if (rankOrder[risk.level] > rankOrder[highest.level]) {
+          highest = risk;
+        }
+        return `
+          <div class="step-box">
+            <div><strong>Langkah t+${idx + 1} (Hari ${lastDay + idx + 1})</strong></div>
+            <div style="margin: 6px 0;">Proyeksi WT: <strong>${val.toFixed(4)} m</strong></div>
+            <span class="badge ${risk.level}">${risk.level}</span>
+            <p style="font-size: 13px; margin: 8px 0 0;">${risk.action}</p>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('timeline4Steps').innerHTML = cardsHtml;
+
+      const banner = document.getElementById('alertBanner');
+      banner.className = `banner ${highest.level.toLowerCase()}`;
+      banner.innerHTML = `
+        <strong>Banner Peringatan Dini (Level Tertinggi 4 Langkah): ${highest.level.toUpperCase()}</strong><br/>
+        <span>Rekomendasi Utama Pengelola/BPBD: ${highest.action}</span>
+      `;
+    }
+
+    function renderTable(data) {
+      const tbody = document.getElementById('dataTableBody');
+      tbody.innerHTML = '';
+
+      data.forEach((r) => {
+        const tr = document.createElement('tr');
+        const tdDay = document.createElement('td');
+        tdDay.textContent = r.day;
+        tr.appendChild(tdDay);
+
+        VARIABLES.forEach((f) => {
+          const td = document.createElement('td');
+          if (r[f] === null) {
+            td.className = 'missing';
+            td.innerHTML = 'Kosong <span class="badge-missing">Hilang</span>';
+          } else {
+            td.textContent = r[f].toFixed(4);
+          }
+          tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderChart(data, variableName, method) {
+      const ctx = document.getElementById('mainChart').getContext('2d');
+      const labels = data.map((d) => `Hari ${d.day}`);
+      const rawValues = data.map((d) => d[variableName]);
+      const imputedValues = getImputedSeries(data, variableName, method);
+
+      const missingDays = data
+        .filter((d) => d[variableName] === null)
+        .map((d) => `Hari ${d.day}`);
+
+      document.getElementById('missingSummary').textContent =
+        missingDays.length > 0
+          ? `Titik hilang (${missingDays.length}): ${missingDays.join(', ')}`
+          : 'Tidak ada titik hilang pada variabel ini.';
+
+      const missingMarkers = data.map((d, idx) =>
+        d[variableName] === null ? imputedValues[idx] : null
+      );
+
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: `${variableName} (Data Asli)`,
+              data: rawValues,
+              borderColor: '#0f766e',
+              backgroundColor: 'rgba(15, 118, 110, 0.12)',
+              spanGaps: false,
+              tension: 0.2,
+              pointRadius: 2
+            },
+            {
+              label: `Hasil Imputasi (${method === 'ma' ? 'Moving Average' : 'Interpolasi Linier'})`,
+              data: imputedValues,
+              borderColor: '#2563eb',
+              borderDash: [5, 5],
+              tension: 0.2,
+              pointRadius: 0
+            },
+            {
+              label: 'Titik Data Hilang (Diimputasi)',
+              data: missingMarkers,
+              borderColor: '#dc2626',
+              backgroundColor: '#dc2626',
+              pointStyle: 'crossRot',
+              pointRadius: 7,
+              pointHoverRadius: 9,
+              showLine: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'top' } }
+        }
+      });
+    }
+
+    function updateEvaluation(varName) {
+      const res = evaluateImputation(rowsData, varName);
+      const body = document.getElementById('evalTableBody');
+      const rows = [
+        { name: 'Interpolasi Linier', m: res.linear },
+        { name: 'Rata-Rata Bergerak (Moving Average)', m: res.ma }
+      ];
+
+      body.innerHTML = rows.map((r) => `
+        <tr>
+          <td>${r.name}</td>
+          <td>${r.m.count}</td>
+          <td>${r.m.rmse.toFixed(5)}</td>
+          <td>${r.m.mape !== null ? r.m.mape.toFixed(2) + '%' : 'N/A (ada nilai 0)'}</td>
+        </tr>
+      `).join('');
+
+      const better = res.linear.rmse <= res.ma.rmse ? 'Interpolasi Linier' : 'Rata-Rata Bergerak';
+      document.getElementById('evalSummary').textContent =
+        `Variabel: ${varName} · RMSE terendah saat ini: ${better}`;
+    }
+
+    async function init() {
+      try {
+        const res = await fetch('sabangau_sample.csv');
+        if (!res.ok) throw new Error('Gagal memuat sabangau_sample.csv');
+        const text = await res.text();
+        rowsData = parseCSV(text);
+
+        renderTable(rowsData);
+        renderForecastAndBanner(rowsData);
+
+        const varSelect = document.getElementById('varSelect');
+        const methodSelect = document.getElementById('methodSelect');
+
+        const refreshAll = () => {
+          renderChart(rowsData, varSelect.value, methodSelect.value);
+          updateEvaluation(varSelect.value);
+        };
+
+        refreshAll();
+        varSelect.addEventListener('change', refreshAll);
+        methodSelect.addEventListener('change', refreshAll);
+        document.getElementById('btnEval').addEventListener('click', () => {
+          updateEvaluation(varSelect.value);
+        });
+      } catch (err) {
+        document.getElementById('missingSummary').innerHTML =
+          `<span class="missing">Gagal memuat CSV: ${err.message}</span>`;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
