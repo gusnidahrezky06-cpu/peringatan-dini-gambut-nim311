@@ -13,9 +13,10 @@ Aplikasi web statis untuk mengolah data pengamatan harian lahan gambut Sabangau 
 2. Buka folder proyek di Visual Studio Code.
 3. Buka terminal di VS Code (`Ctrl + ~` atau menu **Terminal**), lalu jalankan server statis lokal:
    ```bash
-   npx --yes serve .
+npx --yes serve .
+ ```
 
-   ## 3. Tangkapan Layar
+## 3. Tangkapan Layar
 * Tangkapan layar tampilan utama **Peringatan Dini 4 Langkah**, grafik & imputasi data, serta bagian **W6 — Metodologi dan Keterbatasan** telah diverifikasi pada URL publik `https://peringatan-dini-gambut-nim311.vercel.app`.
 * *(Opsional: unggah gambar tangkapan layar aplikasi ke repositori lalu tautkan di sini, misalnya `![Tampilan Aplikasi](screenshot.png)`).*
 
@@ -27,9 +28,9 @@ Aplikasi web statis untuk mengolah data pengamatan harian lahan gambut Sabangau 
 * Syam'ani (2025). *Pemrosesan Citra Penginderaan Jauh Berbasis Python dan Google Earth Engine, Vol. 1: Fundamentals*. ULM Press.
 
 ## 5. Ringkasan Satu Halaman
-* **Metode Imputasi Terbaik:** Interpolasi linier diterapkan sebagai metode imputasi utama/wajib pada data deret waktu Sabangau (192 hari: `Temperature`, `Water Table`, `Soil Moisture`, `Rainfall`) dan dibandingkan dengan metode pembanding (`moving average`) melalui penyembunyian acak sekitar 10% titik data terisi menggunakan metrik evaluasi RMSE dan MAPE yang tampil pada antarmuka aplikasi.
-* **Aturan Klasifikasi Risiko:** Menentukan empat kelas risiko (**Rendah**, **Sedang**, **Tinggi**, **Ekstrem**) secara transparan berdasarkan ambang muka air tanah kritis `-0,4 m` (PP No. 57 Tahun 2016) beserta variabel pendukung (`Soil Moisture` dan `Rainfall`), disertai satu rekomendasi tindakan untuk setiap kelas risiko.
-* **Keterbatasan:** Akurasi dan interpretasi keluaran dipengaruhi oleh kelengkapan serta kualitas sensor lapangan, panjang data 192 hari, asumsi proyeksi jangka pendek ($h = 4$), dan variasi penyembunyian acak saat evaluasi. Aplikasi ini merupakan purwarupa akademik untuk keperluan UAS dan bukan alat peringatan dini resmi instansi maupun pengganti keputusan operasional BPBD atau otoritas kebencanaan.
+- **Metode Imputasi Terbaik:** Interpolasi linier diterapkan sebagai metode imputasi utama/wajib pada data deret waktu Sabangau (192 hari: `Temperature`, `Water Table`, `Soil Moisture`, `Rainfall`) dan dibandingkan dengan metode pembanding (`moving average`) melalui penyembunyian acak sekitar 10% titik data terisi menggunakan metrik evaluasi RMSE dan MAPE yang tampil pada antarmuka aplikasi.
+- **Aturan Klasifikasi Risiko:** Menentukan empat kelas risiko (**Rendah**, **Sedang**, **Tinggi**, **Ekstrem**) secara transparan berdasarkan ambang muka air tanah kritis `-0,4 m` (PP No. 57 Tahun 2016) beserta variabel pendukung (`Soil Moisture` dan `Rainfall`), disertai satu rekomendasi tindakan untuk setiap kelas risiko.
+- **Keterbatasan:** Akurasi dan interpretasi keluaran dipengaruhi oleh kelengkapan serta kualitas sensor lapangan, panjang data 192 hari, asumsi proyeksi jangka pendek ($h = 4$), dan variasi penyembunyian acak saat evaluasi. Aplikasi ini merupakan purwarupa akademik untuk keperluan UAS dan bukan alat peringatan dini resmi instansi maupun pengganti keputusan operasional BPBD atau otoritas kebencanaan.
 
 
 
